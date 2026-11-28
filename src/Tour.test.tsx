@@ -30,6 +30,27 @@ describe('Tour', () => {
     expect(document.querySelector('[class*="MuiBox-root"]')).not.toHaveStyle({ border: '2px solid' });
   });
 
+  it('renders custom title and content slots', () => {
+    const ContentSlot = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>((props, ref) => (
+      <section ref={ref} data-testid="custom-content" {...props} />
+    ));
+    const TitleSlot = (props: React.HTMLAttributes<HTMLHeadingElement>) => (
+      <h3 data-testid="custom-title" {...props} />
+    );
+
+    render(
+      <Tour
+        open
+        steps={[{ title: 'Custom title' }]}
+        slots={{ content: ContentSlot, title: TitleSlot }}
+        slotProps={{ content: { 'aria-label': 'custom tour' } }}
+      />,
+    );
+
+    expect(screen.getByTestId('custom-content')).toBeInTheDocument();
+    expect(screen.getByTestId('custom-title')).toHaveTextContent('Custom title');
+  });
+
   it('prefers a bottom fallback for a right placement', () => {
     render(<Tour open steps={[{ title: 'Right step', placement: 'right' }]} />);
     expect(screen.getByRole('dialog')).toBeInTheDocument();

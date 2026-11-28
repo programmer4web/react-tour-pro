@@ -1,6 +1,36 @@
 import type React from 'react';
-import type { ButtonProps, SxProps, Theme } from '@mui/material';
+import type {
+  BoxProps,
+  ButtonProps,
+  PaperProps,
+  PopperProps,
+  SxProps,
+  Theme,
+  TypographyProps,
+} from '@mui/material';
 import type { PopperPlacementType } from '@mui/material/Popper';
+
+export interface TourSlots {
+  popper?: React.ElementType;
+  overlay?: React.ElementType;
+  content?: React.ElementType;
+  title?: React.ElementType;
+  description?: React.ElementType;
+  actions?: React.ElementType;
+  arrow?: React.ElementType;
+  progress?: React.ElementType;
+}
+
+export interface TourSlotProps {
+  popper?: Partial<PopperProps>;
+  overlay?: Partial<BoxProps>;
+  content?: Partial<PaperProps>;
+  title?: Partial<TypographyProps>;
+  description?: Partial<TypographyProps>;
+  actions?: Partial<BoxProps>;
+  arrow?: Partial<BoxProps>;
+  progress?: Partial<BoxProps>;
+}
 
 export interface TourStep {
   /** Element to highlight: ref, CSS selector, or resolver. */
@@ -33,6 +63,8 @@ export interface TourProps {
   disableEscapeClose?: boolean;
   scrollBehavior?: ScrollBehavior;
   targetTimeoutMs?: number;
+  slots?: TourSlots;
+  slotProps?: TourSlotProps;
   sx?: SxProps<Theme>;
 }
 

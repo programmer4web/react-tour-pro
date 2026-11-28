@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Button, Paper, Popper, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { useThemeProps } from '@mui/material/styles';
 import type { PopperProps } from '@mui/material/Popper';
 import { createPortal } from 'react-dom';
 import type { TourProps, TourCloseReason } from './types';
@@ -11,10 +12,11 @@ const getTarget = (target: TourProps['steps'][number]['target']): HTMLElement | 
   return target.current;
 };
 
-const Tour: React.FC<TourProps> = ({
+const TourInner: React.FC<TourProps> = ({
   steps, open, step: controlledStep, defaultStep = 0, onStepChange, onClose, onFinish,
   showProgress = true, progressVariant = 'text', disableBackdropClose = false,
-  disableEscapeClose = false, scrollBehavior = 'smooth', targetTimeoutMs = 2000, sx,
+  disableEscapeClose = false, scrollBehavior = 'smooth', targetTimeoutMs = 2000,
+  slots = {}, slotProps = {}, sx,
 }) => {
   const theme = useTheme();
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -29,6 +31,14 @@ const Tour: React.FC<TourProps> = ({
   const titleId = React.useId();
   const descriptionId = React.useId();
   const maskId = React.useId().replace(/:/g, '');
+
+  const OverlaySlot = slots.overlay ?? Box;
+  const PopperSlot = slots.popper ?? Popper;
+  const ContentSlot = slots.content ?? Paper;
+  const TitleSlot = slots.title ?? Typography;
+  const DescriptionSlot = slots.description ?? Typography;
+  const ActionsSlot = slots.actions ?? Box;
+  const ProgressSlot = slots.progress ?? Box;
 
   const changeStep = useCallback((next: number) => {
     if (next < 0 || next >= steps.length) return;
@@ -137,7 +147,7 @@ const Tour: React.FC<TourProps> = ({
 
   const content = (
     <>
-      {spot && <Box aria-hidden="true" sx={{ position: 'fixed', inset: 0, zIndex: theme.zIndex.modal - 1, pointerEvents: current.spotlightClicks ? 'none' : 'auto' }}>
+      {spot && <OverlaySlot aria-hidden="true" {...slotProps.overlay} sx={{ position: 'fixed', inset: 0, zIndex: theme.zIndex.modal - 1, pointerEvents: current.spotlightClicks ? 'none' : 'auto', ...slotProps.overlay?.sx }}>
         <svg width="100%" height="100%" style={{ position: 'absolute', inset: 0, transition: reducedMotion ? 'none' : 'all 240ms ease' }}>
           <defs>
             <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={viewportWidth} height={viewportHeight}>
@@ -147,9 +157,9 @@ const Tour: React.FC<TourProps> = ({
           </defs>
           <rect width="100%" height="100%" fill="rgba(0,0,0,.58)" mask={`url(#${maskId})`} />
         </svg>
-      </Box>}
-      {!spot && <Box aria-hidden="true" onClick={() => !disableBackdropClose && close('backdrop')} sx={{ position: 'fixed', inset: 0, zIndex: theme.zIndex.modal - 1, bgcolor: 'rgba(0,0,0,.58)' }} />}
-      <Popper open placement={spot ? (current.placement ?? 'bottom') : 'bottom'} anchorEl={virtualAnchor} popperOptions={{ strategy: 'fixed' }} sx={{ zIndex: theme.zIndex.modal + 1 }} modifiers={[
+      </OverlaySlot>}
+      {!spot && <OverlaySlot aria-hidden="true" onClick={() => !disableBackdropClose && close('backdrop')} {...slotProps.overlay} sx={{ position: 'fixed', inset: 0, zIndex: theme.zIndex.modal - 1, bgcolor: 'rgba(0,0,0,.58)', ...slotProps.overlay?.sx }} />}
+      <PopperSlot open placement={spot ? (current.placement ?? 'bottom') : 'bottom'} anchorEl={virtualAnchor} popperOptions={{ strategy: 'fixed' }} {...slotProps.popper} sx={{ zIndex: theme.zIndex.modal + 1, ...slotProps.popper?.sx }} modifiers={[
         { name: 'offset', options: { offset: [0, 12] } },
         {
           name: 'flip',
@@ -164,13 +174,13 @@ const Tour: React.FC<TourProps> = ({
         { name: 'preventOverflow', options: { boundary: 'viewport', padding: 16, altAxis: true, tether: false } },
       ]}
       >
-        <Paper ref={popperRef} role="dialog" aria-modal="false" aria-labelledby={titleId} aria-describedby={current.description ? descriptionId : undefined} tabIndex={-1} elevation={8} sx={{ width: 'min(360px, calc(100vw - 32px))', p: 2.5, outline: 'none', ...sx }}>
-          <Typography id={titleId} component="h2" variant="h6">{current.title}</Typography>
-          {current.description && <Typography id={descriptionId} sx={{ mt: 1, color: 'text.secondary' }}>{current.description}</Typography>}
+        <ContentSlot ref={popperRef} role="dialog" aria-modal="false" aria-labelledby={titleId} aria-describedby={current.description ? descriptionId : undefined} tabIndex={-1} elevation={8} {...slotProps.content} sx={{ width: 'min(360px, calc(100vw - 32px))', p: 2.5, outline: 'none', ...slotProps.content?.sx, ...sx }}>
+          <TitleSlot id={titleId} component="h2" variant="h6" {...slotProps.title}>{current.title}</TitleSlot>
+          {current.description && <DescriptionSlot id={descriptionId} sx={{ mt: 1, color: 'text.secondary', ...slotProps.description?.sx }} {...slotProps.description}>{current.description}</DescriptionSlot>}
           {showProgress && (progressVariant === 'text'
             ? <Typography aria-live="polite" sx={{ mt: 2, mb: 1, color: 'text.secondary', fontSize: 13 }}>{safeIndex + 1} of {steps.length}</Typography>
-            : <Box aria-label={`Step ${safeIndex + 1} of ${steps.length}`} sx={{ display: 'flex', gap: 0.75, my: 2 }}>{steps.map((_, i) => <Box key={i} sx={{ width: i === safeIndex ? 20 : 8, height: 8, borderRadius: 4, bgcolor: i === safeIndex ? 'primary.main' : 'action.disabled' }} />)}</Box>)}
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, direction: theme.direction }}>
+            : <ProgressSlot aria-label={`Step ${safeIndex + 1} of ${steps.length}`} {...slotProps.progress} sx={{ display: 'flex', gap: 0.75, my: 2, ...slotProps.progress?.sx }}>{steps.map((_, i) => <Box key={i} sx={{ width: i === safeIndex ? 20 : 8, height: 8, borderRadius: 4, bgcolor: i === safeIndex ? 'primary.main' : 'action.disabled' }} />)}</ProgressSlot>)}
+          <ActionsSlot sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, direction: theme.direction, ...slotProps.actions?.sx }} {...slotProps.actions}>
             <Button type="button" onClick={() => close('skip')}>Skip</Button>
             <Box sx={{ display: 'flex', gap: 1 }}>
               {safeIndex > 0 && <Button type="button" {...current.prevButtonProps} onClick={(event) => { current.prevButtonProps?.onClick?.(event); changeStep(safeIndex - 1); }}>Back</Button>}
@@ -178,14 +188,19 @@ const Tour: React.FC<TourProps> = ({
                 ? <Button type="button" variant="contained" {...current.nextButtonProps} onClick={(event) => { current.nextButtonProps?.onClick?.(event); changeStep(safeIndex + 1); }}>Next</Button>
                 : <Button type="button" variant="contained" {...current.nextButtonProps} onClick={(event) => { current.nextButtonProps?.onClick?.(event); onFinish?.(); close('finish'); }}>Finish</Button>}
             </Box>
-          </Box>
+          </ActionsSlot>
           <span aria-live="polite" aria-atomic="true" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Step {safeIndex + 1} of {steps.length}: {typeof current.title === 'string' ? current.title : ''}</span>
-        </Paper>
-      </Popper>
+        </ContentSlot>
+      </PopperSlot>
     </>
   );
 
   return typeof document === 'undefined' ? null : createPortal(content, document.body);
+};
+
+const Tour = (props: TourProps) => {
+  const themeProps = useThemeProps({ props, name: 'MuiTour' });
+  return <TourInner {...themeProps} />;
 };
 
 export default Tour;
