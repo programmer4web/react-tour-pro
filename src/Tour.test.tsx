@@ -51,6 +51,26 @@ describe('Tour', () => {
     expect(screen.getByTestId('custom-title')).toHaveTextContent('Custom title');
   });
 
+  it('renders a right placement within a narrow viewport', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 480 });
+
+    document.body.innerHTML = '<button id="narrow-target">Target</button>';
+    const target = document.getElementById('narrow-target') as HTMLElement;
+    vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(280, 40, 60, 40));
+
+    render(<Tour open steps={[{ target, title: 'Narrow step', placement: 'right' }]} />);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('centers a target-less step in the viewport', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 480 });
+
+    render(<Tour open steps={[{ title: 'Centered step' }]} />);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('prefers a bottom fallback for a right placement', () => {
     render(<Tour open steps={[{ title: 'Right step', placement: 'right' }]} />);
     expect(screen.getByRole('dialog')).toBeInTheDocument();

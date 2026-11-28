@@ -219,20 +219,34 @@ const TourInner: React.FC<TourProps> = ({
 
   const padding = current.spotlightPadding ?? 8;
   const radius = current.spotlightRadius ?? 8;
-  const spot = rect ? {
-    left: Math.max(0, rect.left - padding),
-    top: Math.max(0, rect.top - padding),
-    width: rect.width + padding * 2,
-    height: rect.height + padding * 2,
-  } : null;
+  const viewportPadding = 16;
   const viewportWidth = typeof window === 'undefined' ? 0 : window.innerWidth;
   const viewportHeight = typeof window === 'undefined' ? 0 : window.innerHeight;
+
+  const spot = rect ? {
+    left: Math.min(
+      Math.max(viewportPadding, rect.left - padding),
+      Math.max(viewportPadding, viewportWidth - (rect.width + padding * 2) - viewportPadding),
+    ),
+    top: Math.min(
+      Math.max(viewportPadding, rect.top - padding),
+      Math.max(viewportPadding, viewportHeight - (rect.height + padding * 2) - viewportPadding),
+    ),
+    width: Math.max(0, Math.min(rect.width + padding * 2, viewportWidth - viewportPadding * 2)),
+    height: Math.max(0, Math.min(rect.height + padding * 2, viewportHeight - viewportPadding * 2)),
+  } : null;
+  const popperWidth = Math.max(0, Math.min(360, viewportWidth - viewportPadding * 2));
   const virtualAnchor: PopperProps['anchorEl'] = spot
     ? { getBoundingClientRect: () => new DOMRect(spot.left, spot.top, spot.width, spot.height) }
     : {
         getBoundingClientRect: () => typeof window === 'undefined'
           ? new DOMRect(0, 0, 0, 0)
-          : new DOMRect(window.innerWidth / 2 - 180, window.innerHeight / 2 - 120, 360, 240),
+          : new DOMRect(
+              (window.innerWidth - popperWidth) / 2,
+              (window.innerHeight - 240) / 2,
+              popperWidth,
+              240,
+            ),
       };
 
   const content = (
@@ -257,14 +271,16 @@ const TourInner: React.FC<TourProps> = ({
             boundary: 'clippingParents',
             padding: 16,
             fallbackPlacements: spot
-              ? ['bottom', 'top', 'left', 'right']
+              ? (theme.direction === 'rtl'
+                  ? ['bottom', 'top', 'right', 'left']
+                  : ['bottom', 'top', 'left', 'right'])
               : ['bottom'],
           },
         },
         { name: 'preventOverflow', options: { boundary: 'viewport', padding: 16, altAxis: true, tether: false } },
       ]}
       >
-        <ContentSlot ref={popperRef} role="dialog" aria-modal="false" aria-labelledby={titleId} aria-describedby={current.description ? descriptionId : undefined} tabIndex={-1} elevation={8} {...slotProps.content} sx={{ width: 'min(360px, calc(100vw - 32px))', p: 2.5, outline: 'none', ...slotProps.content?.sx, ...sx }}>
+        <ContentSlot ref={popperRef} role="dialog" aria-modal="false" aria-labelledby={titleId} aria-describedby={current.description ? descriptionId : undefined} tabIndex={-1} elevation={8} {...slotProps.content} sx={{ width: popperWidth ? `${popperWidth}px` : 'min(360px, calc(100vw - 32px))', maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', p: 2.5, outline: 'none', ...slotProps.content?.sx, ...sx }}>
           <TitleSlot id={titleId} component="h2" variant="h6" {...slotProps.title}>{current.title}</TitleSlot>
           {current.description && <DescriptionSlot id={descriptionId} sx={{ mt: 1, color: 'text.secondary', ...slotProps.description?.sx }} {...slotProps.description}>{current.description}</DescriptionSlot>}
           {showProgress && (progressVariant === 'text'
