@@ -30,6 +30,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:package": "npm pack --dry-run --json",
+    "test:ci": "npm run test && npm run build && npm run test:e2e && npm run test:package",
+    "clean:test-artifacts": "node -e \"require('fs').rmSync('test-results',{recursive:true,force:true}); require('fs').rmSync('playwright-report',{recursive:true,force:true})\"",
     "prepublishOnly": "npm run test && npm run build"
   },
   "peerDependencies": {
