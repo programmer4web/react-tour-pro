@@ -1,8 +1,8 @@
-﻿# React Tour Pro
+# React Tour Pro
 
 An MUI-native guided tour and onboarding walkthrough component for React.
 
-[Live demos](https://components.evaficy.com) Â· [Evaficy Smart Test](https://app.evaficy.com) Â· [GitHub](https://github.com/programmer4web/react-tour-pro)
+[Live demos](https://components.evaficy.com) · [Evaficy Smart Test](https://app.evaficy.com) · [GitHub](https://github.com/programmer4web/react-tour-pro)
 
 > Built by [EVAFICY](https://evaficy.com), a React, TypeScript and Node.js development team.
 
@@ -138,18 +138,18 @@ useEffect(() => {
 |---|---|---|---|
 | `steps` | `TourStep[]` | required | Tour step definitions. |
 | `open` | `boolean` | required | Controls tour visibility. |
-| `step` | `number` | â€” | Controlled step index. |
+| `step` | `number` | — | Controlled step index. |
 | `defaultStep` | `number` | `0` | Initial uncontrolled step. |
-| `onStepChange` | `(next, previous) => void` | â€” | Called when the step changes. |
-| `onClose` | `(reason) => void` | â€” | Called for skip, Escape, backdrop, or finish closes. |
-| `onFinish` | `() => void` | â€” | Called from the Finish button. |
+| `onStepChange` | `(next, previous) => void` | — | Called when the step changes. |
+| `onClose` | `(reason) => void` | — | Called for skip, Escape, backdrop, or finish closes. |
+| `onFinish` | `() => void` | — | Called from the Finish button. |
 | `showProgress` | `boolean` | `true` | Shows text or dot progress. |
 | `progressVariant` | `'text' \| 'dots'` | `'text'` | Progress display style. |
 | `disableBackdropClose` | `boolean` | `false` | Prevents target-less backdrop clicks from closing. |
 | `disableEscapeClose` | `boolean` | `false` | Prevents Escape from closing. |
 | `scrollBehavior` | `ScrollBehavior` | `'smooth'` | Target scroll behavior. |
 | `targetTimeoutMs` | `number` | `2000` | Missing-target wait time. |
-| `sx` | `SxProps<Theme>` | â€” | MUI styling for the dialog paper. |
+| `sx` | `SxProps<Theme>` | — | MUI styling for the dialog paper. |
 
 ## Placement and Positioning
 
@@ -193,5 +193,5 @@ MIT License
 
 Made by [EVAFICY](https://evaficy.com): custom React and Node.js development, full-stack applications, and [Evaficy Smart Test](https://app.evaficy.com).
 
-More open-source components: [live demos](https://components.evaficy.com) Â· [GitHub](https://github.com/programmer4web) Â· [npm](https://www.npmjs.com/~evaficy)
+More open-source components: [live demos](https://components.evaficy.com) · [GitHub](https://github.com/programmer4web) · [npm](https://www.npmjs.com/~evaficy)
 

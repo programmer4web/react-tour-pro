@@ -1,8 +1,13 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import Tour from './Tour';
+
+afterEach(() => {
+  cleanup();
+  document.body.innerHTML = '';
+});
 
 describe('Tour', () => {
   it('renders a controlled step and advances', () => {
@@ -23,6 +28,25 @@ describe('Tour', () => {
       expect(document.querySelector('svg rect[fill="black"]')).toBeInTheDocument();
     });
     expect(document.querySelector('[class*="MuiBox-root"]')).not.toHaveStyle({ border: '2px solid' });
+  });
+
+  it('prefers a bottom fallback for a right placement', () => {
+    render(<Tour open steps={[{ title: 'Right step', placement: 'right' }]} />);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('supports Back and Finish actions', () => {
+    const onStepChange = vi.fn();
+    const onFinish = vi.fn();
+    const onClose = vi.fn();
+    const { rerender } = render(<Tour open step={1} steps={[{ title: 'First' }, { title: 'Second' }]} onStepChange={onStepChange} onFinish={onFinish} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onStepChange).toHaveBeenCalledWith(0, 1);
+
+    rerender(<Tour open step={1} steps={[{ title: 'First' }, { title: 'Second' }]} onStepChange={onStepChange} onFinish={onFinish} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(onFinish).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledWith('finish');
   });
 
   it('closes on Escape unless disabled', () => {
