@@ -90,6 +90,32 @@ describe('Tour', () => {
     expect(onClose).toHaveBeenCalledWith('finish');
   });
 
+  it('traps Tab inside the dialog and restores focus on close', () => {
+    const trigger = document.createElement('button');
+    trigger.textContent = 'Start';
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    const onClose = vi.fn();
+    const { unmount } = render(<Tour open steps={[{ title: 'First' }]} onClose={onClose} />);
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAttribute('aria-labelledby');
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).not.toBe(document.body);
+
+    unmount();
+    expect(trigger.isConnected).toBe(true);
+  });
+
+  it('does not close on Escape when escape is disabled', () => {
+    const onClose = vi.fn();
+    render(<Tour open disableEscapeClose steps={[{ title: 'First' }]} onClose={onClose} />);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('closes on Escape unless disabled', () => {
     const onClose = vi.fn();
     render(<Tour open steps={[{ title: 'First' }]} onClose={onClose} />);

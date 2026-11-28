@@ -66,13 +66,19 @@ const TourInner: React.FC<TourProps> = ({
 
   useEffect(() => {
     if (!open) return;
+
     previousFocus.current = document.activeElement as HTMLElement;
-    const frame = requestAnimationFrame(() => popperRef.current?.focus());
+    const frame = requestAnimationFrame(() => {
+      popperRef.current?.focus({ preventScroll: true });
+    });
+
     return () => {
       cancelAnimationFrame(frame);
-      previousFocus.current?.focus();
+      if (previousFocus.current?.isConnected) {
+        previousFocus.current.focus({ preventScroll: true });
+      }
     };
-  }, [open, safeIndex]);
+  }, [open]);
 
   useEffect(() => {
     if (!open || !current) return;
@@ -197,9 +203,24 @@ const TourInner: React.FC<TourProps> = ({
   useEffect(() => {
     if (!open) return;
     const keydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !disableEscapeClose) close('escape');
-      if (event.key === 'ArrowRight') changeStep(safeIndex + 1);
-      if (event.key === 'ArrowLeft') changeStep(safeIndex - 1);
+      if (event.key === 'Escape' && !disableEscapeClose) {
+        event.preventDefault();
+        close('escape');
+        return;
+      }
+
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        changeStep(theme.direction === 'rtl' ? safeIndex - 1 : safeIndex + 1);
+        return;
+      }
+
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        changeStep(theme.direction === 'rtl' ? safeIndex + 1 : safeIndex - 1);
+        return;
+      }
+
       if (event.key === 'Tab') {
         const root = popperRef.current;
         if (!root) return;
