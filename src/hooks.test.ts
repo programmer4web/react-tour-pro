@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTour, useTourSeen } from './hooks';
 
 afterEach(() => {
@@ -55,6 +55,24 @@ describe('useTourSeen', () => {
 
     const second = renderHook(() => useTourSeen('billing'));
     expect(second.result.current[0]).toBe(false);
+  });
+
+  it('fails safely when localStorage is unavailable', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Storage unavailable');
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage unavailable');
+    });
+
+    const { result } = renderHook(() => useTourSeen('private-mode'));
+    expect(result.current[0]).toBe(false);
+
+    act(() => result.current[1]());
+    expect(result.current[0]).toBe(true);
+
+    getItem.mockRestore();
+    setItem.mockRestore();
   });
 
   it('reacts to storage changes for the matching key', () => {

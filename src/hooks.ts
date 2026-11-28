@@ -74,7 +74,16 @@ export function useTourSeen(key: string, seenValue = 'seen') {
     setSeen(readSeen());
 
     const handleStorage = (event: StorageEvent) => {
-      if (event.storageArea === window.localStorage && event.key === storageKey) {
+      if (event.key !== storageKey) return;
+
+      let storageAreaMatches = false;
+      try {
+        storageAreaMatches = event.storageArea === window.localStorage;
+      } catch {
+        storageAreaMatches = false;
+      }
+
+      if (storageAreaMatches) {
         setSeen(event.newValue === seenValue);
       }
     };

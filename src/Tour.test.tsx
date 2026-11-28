@@ -116,6 +116,47 @@ describe('Tour', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('skips to the next step when a target is missing past the timeout', async () => {
+    vi.useFakeTimers();
+    const onStepChange = vi.fn();
+
+    render(
+      <Tour
+        open
+        step={0}
+        targetTimeoutMs={50}
+        steps={[
+          { target: '#missing-target', title: 'Missing' },
+          { title: 'Available' },
+        ]}
+        onStepChange={onStepChange}
+      />,
+    );
+
+    await vi.advanceTimersByTimeAsync(50);
+    expect(onStepChange).toHaveBeenCalledWith(1, 0);
+    vi.useRealTimers();
+  });
+
+  it('resolves a dynamically added target before timeout', async () => {
+    render(
+      <Tour
+        open
+        targetTimeoutMs={500}
+        steps={[{ target: '#late-target', title: 'Dynamic target' }, { title: 'Next' }]}
+      />,
+    );
+
+    const lateTarget = document.createElement('button');
+    lateTarget.id = 'late-target';
+    lateTarget.textContent = 'Late target';
+    document.body.appendChild(lateTarget);
+
+    await waitFor(() => {
+      expect(document.querySelector('svg rect[fill="black"]')).toBeInTheDocument();
+    });
+  });
+
   it('closes on Escape unless disabled', () => {
     const onClose = vi.fn();
     render(<Tour open steps={[{ title: 'First' }]} onClose={onClose} />);
