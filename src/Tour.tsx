@@ -12,6 +12,22 @@ const getTarget = (target: TourProps['steps'][number]['target']): HTMLElement | 
   return target.current;
 };
 
+const getScrollableAncestors = (element: HTMLElement): Array<HTMLElement | Window> => {
+  const ancestors: Array<HTMLElement | Window> = [];
+  let parent = element.parentElement;
+
+  while (parent) {
+    const style = typeof getComputedStyle === 'undefined' ? null : getComputedStyle(parent);
+    if (style && /(auto|scroll|overlay)/.test(`${style.overflow}${style.overflowX}${style.overflowY}`)) {
+      ancestors.push(parent);
+    }
+    parent = parent.parentElement;
+  }
+
+  ancestors.push(window);
+  return ancestors;
+};
+
 const TourInner: React.FC<TourProps> = ({
   steps, open, step: controlledStep, defaultStep = 0, onStepChange, onClose, onFinish,
   showProgress = true, progressVariant = 'text', disableBackdropClose = false,
@@ -60,47 +76,121 @@ const TourInner: React.FC<TourProps> = ({
 
   useEffect(() => {
     if (!open || !current) return;
+
     let timeout: ReturnType<typeof setTimeout> | undefined;
-    let observer: MutationObserver | undefined;
+    let mutationObserver: MutationObserver | undefined;
     let resizeObserver: ResizeObserver | undefined;
+    let animationFrame: number | undefined;
+    let activeTarget: HTMLElement | null = null;
+    const scrollAncestors = new Set<HTMLElement | Window>();
+
     current.onEnter?.();
 
-    const update = () => {
+    const removeScrollListeners = () => {
+      scrollAncestors.forEach((ancestor) => {
+        ancestor.removeEventListener('scroll', scheduleUpdate, true);
+      });
+      scrollAncestors.clear();
+    };
+
+    const scheduleUpdate = () => {
+      if (animationFrame !== undefined) return;
+      animationFrame = requestAnimationFrame(() => {
+        animationFrame = undefined;
+        const found = getTarget(current.target);
+        setAnchor(found);
+        setRect(found?.getBoundingClientRect() ?? null);
+
+        if (found !== activeTarget) {
+          removeScrollListeners();
+          resizeObserver?.disconnect();
+          activeTarget = found;
+
+          if (found) {
+            getScrollableAncestors(found).forEach((ancestor) => {
+              scrollAncestors.add(ancestor);
+              ancestor.addEventListener('scroll', scheduleUpdate, true);
+            });
+            resizeObserver = new ResizeObserver(scheduleUpdate);
+            resizeObserver.observe(found);
+          }
+        }
+      });
+    };
+
+    const resolveTarget = () => {
       const found = getTarget(current.target);
       setAnchor(found);
       setRect(found?.getBoundingClientRect() ?? null);
+
+      if (found && found !== activeTarget) {
+        removeScrollListeners();
+        resizeObserver?.disconnect();
+        activeTarget = found;
+        if (typeof found.scrollIntoView === 'function') {
+          found.scrollIntoView({
+            behavior: reducedMotion ? 'auto' : scrollBehavior,
+            block: 'center',
+            inline: 'center',
+          });
+        }
+        getScrollableAncestors(found).forEach((ancestor) => {
+          scrollAncestors.add(ancestor);
+          ancestor.addEventListener('scroll', scheduleUpdate, true);
+        });
+        resizeObserver = new ResizeObserver(scheduleUpdate);
+        resizeObserver.observe(found);
+      } else if (!found && activeTarget) {
+        removeScrollListeners();
+        resizeObserver?.disconnect();
+        activeTarget = null;
+        setAnchor(null);
+        setRect(null);
+      }
+
       return found;
     };
 
-    const found = update();
+    const found = resolveTarget();
+
     if (!found && current.target) {
       timeout = setTimeout(() => {
+        const lateTarget = getTarget(current.target);
+        if (lateTarget) {
+          resolveTarget();
+          return;
+        }
+
         if (process.env.NODE_ENV !== 'production') {
           console.warn('[react-tour-pro] Tour target was not found within targetTimeoutMs:', current.target);
         }
-        if (safeIndex < steps.length - 1) changeStep(safeIndex + 1);
+        if (safeIndex < steps.length - 1) {
+          changeStep(safeIndex + 1);
+        }
       }, targetTimeoutMs);
-      observer = new MutationObserver(update);
-      observer.observe(document.body, { childList: true, subtree: true });
-    } else if (found) {
-      if (typeof found.scrollIntoView === 'function') {
-        found.scrollIntoView({ behavior: reducedMotion ? 'auto' : scrollBehavior, block: 'center', inline: 'center' });
-      }
-      resizeObserver = new ResizeObserver(update);
-      resizeObserver.observe(found);
+
+      mutationObserver = new MutationObserver(() => {
+        const lateTarget = getTarget(current.target);
+        if (lateTarget) {
+          if (timeout) clearTimeout(timeout);
+          timeout = undefined;
+          mutationObserver?.disconnect();
+          resolveTarget();
+        }
+      });
+      mutationObserver.observe(document.body, { childList: true, subtree: true });
     }
 
-    const onViewportChange = () => update();
-    window.addEventListener('resize', onViewportChange);
-    window.addEventListener('scroll', onViewportChange, true);
+    window.addEventListener('resize', scheduleUpdate);
 
     return () => {
       current.onLeave?.();
       if (timeout) clearTimeout(timeout);
-      observer?.disconnect();
+      if (animationFrame !== undefined) cancelAnimationFrame(animationFrame);
+      mutationObserver?.disconnect();
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', onViewportChange);
-      window.removeEventListener('scroll', onViewportChange, true);
+      removeScrollListeners();
+      window.removeEventListener('resize', scheduleUpdate);
     };
   }, [open, safeIndex, current, targetTimeoutMs, scrollBehavior, reducedMotion, steps.length, changeStep]);
 
