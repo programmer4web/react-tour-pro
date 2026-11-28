@@ -39,6 +39,12 @@ const TourInner: React.FC<TourProps> = ({
   const [uncontrolledStep, setUncontrolledStep] = useState(defaultStep);
   const index = controlledStep ?? uncontrolledStep;
   const safeIndex = steps.length ? Math.min(Math.max(index, 0), steps.length - 1) : 0;
+
+  useEffect(() => {
+    if (!open && controlledStep === undefined) {
+      setUncontrolledStep(defaultStep);
+    }
+  }, [open, controlledStep, defaultStep]);
   const current = steps[safeIndex];
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
