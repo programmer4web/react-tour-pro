@@ -1,0 +1,191 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Box, Button, Paper, Popper, Typography, useMediaQuery, useTheme } from '@mui/material';
+import type { PopperProps } from '@mui/material/Popper';
+import { createPortal } from 'react-dom';
+import type { TourProps, TourCloseReason } from './types';
+
+const getTarget = (target: TourProps['steps'][number]['target']): HTMLElement | null => {
+  if (!target || typeof document === 'undefined') return null;
+  if (typeof target === 'string') return document.querySelector<HTMLElement>(target);
+  if (typeof target === 'function') return target();
+  return target.current;
+};
+
+const Tour: React.FC<TourProps> = ({
+  steps, open, step: controlledStep, defaultStep = 0, onStepChange, onClose, onFinish,
+  showProgress = true, progressVariant = 'text', disableBackdropClose = false,
+  disableEscapeClose = false, scrollBehavior = 'smooth', targetTimeoutMs = 2000, sx,
+}) => {
+  const theme = useTheme();
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [uncontrolledStep, setUncontrolledStep] = useState(defaultStep);
+  const index = controlledStep ?? uncontrolledStep;
+  const safeIndex = steps.length ? Math.min(Math.max(index, 0), steps.length - 1) : 0;
+  const current = steps[safeIndex];
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const popperRef = useRef<HTMLDivElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const titleId = React.useId();
+  const descriptionId = React.useId();
+  const maskId = React.useId().replace(/:/g, '');
+
+  const changeStep = useCallback((next: number) => {
+    if (next < 0 || next >= steps.length) return;
+    onStepChange?.(next, safeIndex);
+    if (controlledStep === undefined) setUncontrolledStep(next);
+  }, [controlledStep, onStepChange, safeIndex, steps.length]);
+
+  const close = useCallback((reason: TourCloseReason) => onClose?.(reason), [onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    previousFocus.current = document.activeElement as HTMLElement;
+    const frame = requestAnimationFrame(() => popperRef.current?.focus());
+    return () => {
+      cancelAnimationFrame(frame);
+      previousFocus.current?.focus();
+    };
+  }, [open, safeIndex]);
+
+  useEffect(() => {
+    if (!open || !current) return;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let observer: MutationObserver | undefined;
+    let resizeObserver: ResizeObserver | undefined;
+    current.onEnter?.();
+
+    const update = () => {
+      const found = getTarget(current.target);
+      setAnchor(found);
+      setRect(found?.getBoundingClientRect() ?? null);
+      return found;
+    };
+
+    const found = update();
+    if (!found && current.target) {
+      timeout = setTimeout(() => {
+        if (process.env.NODE_ENV !== 'production') {
+          console.warn('[react-tour-pro] Tour target was not found within targetTimeoutMs:', current.target);
+        }
+        if (safeIndex < steps.length - 1) changeStep(safeIndex + 1);
+      }, targetTimeoutMs);
+      observer = new MutationObserver(update);
+      observer.observe(document.body, { childList: true, subtree: true });
+    } else if (found) {
+      if (typeof found.scrollIntoView === 'function') {
+        found.scrollIntoView({ behavior: reducedMotion ? 'auto' : scrollBehavior, block: 'center', inline: 'center' });
+      }
+      resizeObserver = new ResizeObserver(update);
+      resizeObserver.observe(found);
+    }
+
+    const onViewportChange = () => update();
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('scroll', onViewportChange, true);
+
+    return () => {
+      current.onLeave?.();
+      if (timeout) clearTimeout(timeout);
+      observer?.disconnect();
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('scroll', onViewportChange, true);
+    };
+  }, [open, safeIndex, current, targetTimeoutMs, scrollBehavior, reducedMotion, steps.length, changeStep]);
+
+  useEffect(() => {
+    if (!open) return;
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !disableEscapeClose) close('escape');
+      if (event.key === 'ArrowRight') changeStep(safeIndex + 1);
+      if (event.key === 'ArrowLeft') changeStep(safeIndex - 1);
+      if (event.key === 'Tab') {
+        const root = popperRef.current;
+        if (!root) return;
+        const elements = Array.from(root.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'));
+        if (!elements.length) return;
+        const first = elements[0];
+        const last = elements[elements.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    };
+    document.addEventListener('keydown', keydown);
+    return () => document.removeEventListener('keydown', keydown);
+  }, [open, safeIndex, disableEscapeClose, changeStep, close]);
+
+  if (!open || !current) return null;
+
+  const padding = current.spotlightPadding ?? 8;
+  const radius = current.spotlightRadius ?? 8;
+  const spot = rect ? {
+    left: Math.max(0, rect.left - padding),
+    top: Math.max(0, rect.top - padding),
+    width: rect.width + padding * 2,
+    height: rect.height + padding * 2,
+  } : null;
+  const viewportWidth = typeof window === 'undefined' ? 0 : window.innerWidth;
+  const viewportHeight = typeof window === 'undefined' ? 0 : window.innerHeight;
+  const virtualAnchor: PopperProps['anchorEl'] = spot
+    ? { getBoundingClientRect: () => new DOMRect(spot.left, spot.top, spot.width, spot.height) }
+    : {
+        getBoundingClientRect: () => typeof window === 'undefined'
+          ? new DOMRect(0, 0, 0, 0)
+          : new DOMRect(window.innerWidth / 2 - 180, window.innerHeight / 2 - 120, 360, 240),
+      };
+
+  const content = (
+    <>
+      {spot && <Box aria-hidden="true" sx={{ position: 'fixed', inset: 0, zIndex: theme.zIndex.modal - 1, pointerEvents: current.spotlightClicks ? 'none' : 'auto' }}>
+        <svg width="100%" height="100%" style={{ position: 'absolute', inset: 0, transition: reducedMotion ? 'none' : 'all 240ms ease' }}>
+          <defs>
+            <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={viewportWidth} height={viewportHeight}>
+              <rect width={viewportWidth} height={viewportHeight} fill="white" />
+              <rect x={spot.left} y={spot.top} width={spot.width} height={spot.height} rx={radius} ry={radius} fill="black" />
+            </mask>
+          </defs>
+          <rect width="100%" height="100%" fill="rgba(0,0,0,.58)" mask={`url(#${maskId})`} />
+        </svg>
+      </Box>}
+      {!spot && <Box aria-hidden="true" onClick={() => !disableBackdropClose && close('backdrop')} sx={{ position: 'fixed', inset: 0, zIndex: theme.zIndex.modal - 1, bgcolor: 'rgba(0,0,0,.58)' }} />}
+      <Popper open placement={spot ? (current.placement ?? 'bottom') : 'bottom'} anchorEl={virtualAnchor} popperOptions={{ strategy: 'fixed' }} sx={{ zIndex: theme.zIndex.modal + 1 }} modifiers={[
+        { name: 'offset', options: { offset: [0, 12] } },
+        {
+          name: 'flip',
+          options: {
+            boundary: 'clippingParents',
+            padding: 16,
+            fallbackPlacements: spot
+              ? ['bottom', 'top', 'left', 'right']
+              : ['bottom'],
+          },
+        },
+        { name: 'preventOverflow', options: { boundary: 'viewport', padding: 16, altAxis: true, tether: false } },
+      ]}
+      >
+        <Paper ref={popperRef} role="dialog" aria-modal="false" aria-labelledby={titleId} aria-describedby={current.description ? descriptionId : undefined} tabIndex={-1} elevation={8} sx={{ width: 'min(360px, calc(100vw - 32px))', p: 2.5, outline: 'none', ...sx }}>
+          <Typography id={titleId} component="h2" variant="h6">{current.title}</Typography>
+          {current.description && <Typography id={descriptionId} sx={{ mt: 1, color: 'text.secondary' }}>{current.description}</Typography>}
+          {showProgress && (progressVariant === 'text'
+            ? <Typography aria-live="polite" sx={{ mt: 2, mb: 1, color: 'text.secondary', fontSize: 13 }}>{safeIndex + 1} of {steps.length}</Typography>
+            : <Box aria-label={`Step ${safeIndex + 1} of ${steps.length}`} sx={{ display: 'flex', gap: 0.75, my: 2 }}>{steps.map((_, i) => <Box key={i} sx={{ width: i === safeIndex ? 20 : 8, height: 8, borderRadius: 4, bgcolor: i === safeIndex ? 'primary.main' : 'action.disabled' }} />)}</Box>)}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, direction: theme.direction }}>
+            <Button type="button" onClick={() => close('skip')}>Skip</Button>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              {safeIndex > 0 && <Button type="button" {...current.prevButtonProps} onClick={(event) => { current.prevButtonProps?.onClick?.(event); changeStep(safeIndex - 1); }}>Back</Button>}
+              {safeIndex < steps.length - 1
+                ? <Button type="button" variant="contained" {...current.nextButtonProps} onClick={(event) => { current.nextButtonProps?.onClick?.(event); changeStep(safeIndex + 1); }}>Next</Button>
+                : <Button type="button" variant="contained" {...current.nextButtonProps} onClick={(event) => { current.nextButtonProps?.onClick?.(event); onFinish?.(); close('finish'); }}>Finish</Button>}
+            </Box>
+          </Box>
+          <span aria-live="polite" aria-atomic="true" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Step {safeIndex + 1} of {steps.length}: {typeof current.title === 'string' ? current.title : ''}</span>
+        </Paper>
+      </Popper>
+    </>
+  );
+
+  return typeof document === 'undefined' ? null : createPortal(content, document.body);
+};
+
+export default Tour;
