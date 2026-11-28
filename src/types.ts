@@ -69,7 +69,10 @@ export interface TourProps {
 }
 
 export interface TourHandle {
+  open: boolean;
+  step: number;
   start: () => void;
+  reset: () => void;
   next: () => void;
   prev: () => void;
   goTo: (index: number) => void;

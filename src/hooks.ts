@@ -1,29 +1,98 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-export function useTour(initialOpen = false) {
+export interface UseTourOptions {
+  initialOpen?: boolean;
+  initialStep?: number;
+  stepCount?: number;
+}
+
+export function useTour(options: UseTourOptions | boolean = {}) {
+  const resolvedOptions = typeof options === 'boolean'
+    ? { initialOpen: options }
+    : options;
+  const initialOpen = resolvedOptions.initialOpen ?? false;
+  const initialStep = resolvedOptions.initialStep ?? 0;
+  const stepCount = resolvedOptions.stepCount;
+
+  const clampStep = useCallback((index: number) => {
+    const lowerBound = 0;
+    const upperBound = typeof stepCount === 'number' && stepCount > 0
+      ? stepCount - 1
+      : Number.MAX_SAFE_INTEGER;
+    if (!Number.isFinite(index)) return lowerBound;
+    return Math.min(Math.max(Math.trunc(index), lowerBound), upperBound);
+  }, [stepCount]);
+
   const [open, setOpen] = useState(initialOpen);
-  const [step, setStep] = useState(0);
-  const start = useCallback(() => { setStep(0); setOpen(true); }, []);
-  const next = useCallback(() => setStep((value) => value + 1), []);
-  const prev = useCallback(() => setStep((value) => Math.max(0, value - 1)), []);
-  const goTo = useCallback((index: number) => setStep(Math.max(0, index)), []);
+  const [step, setStep] = useState(() => clampStep(initialStep));
+
+  const start = useCallback(() => {
+    setStep(clampStep(initialStep));
+    setOpen(true);
+  }, [clampStep, initialStep]);
+
+  const reset = useCallback(() => {
+    setStep(clampStep(initialStep));
+  }, [clampStep, initialStep]);
+
+  const next = useCallback(() => {
+    setStep((value) => clampStep(value + 1));
+  }, [clampStep]);
+
+  const prev = useCallback(() => {
+    setStep((value) => clampStep(value - 1));
+  }, [clampStep]);
+
+  const goTo = useCallback((index: number) => {
+    setStep(clampStep(index));
+  }, [clampStep]);
+
   const close = useCallback(() => setOpen(false), []);
-  return { open, step, start, next, prev, goTo, close };
+
+  useEffect(() => {
+    setStep((value) => clampStep(value));
+  }, [clampStep]);
+
+  return { open, step, start, reset, next, prev, goTo, close };
 }
 
 export function useTourSeen(key: string, seenValue = 'seen') {
   const storageKey = `react-tour-pro:${key}`;
-  const [seen, setSeen] = useState(() => {
+
+  const readSeen = useCallback(() => {
     if (typeof window === 'undefined') return false;
-    try { return window.localStorage.getItem(storageKey) === seenValue; } catch { return false; }
-  });
-  const ref = useRef(seen);
+    try {
+      return window.localStorage.getItem(storageKey) === seenValue;
+    } catch {
+      return false;
+    }
+  }, [storageKey, seenValue]);
+
+  const [seen, setSeen] = useState(readSeen);
+
+  useEffect(() => {
+    setSeen(readSeen());
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.storageArea === window.localStorage && event.key === storageKey) {
+        setSeen(event.newValue === seenValue);
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [readSeen, seenValue, storageKey]);
+
   const markSeen = useCallback(() => {
-    if (typeof window === 'undefined') return;
-    try { window.localStorage.setItem(storageKey, seenValue); } catch { /* storage unavailable */ }
-    ref.current = true;
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(storageKey, seenValue);
+      } catch {
+        // Storage may be unavailable in private contexts or SSR-like environments.
+      }
+    }
     setSeen(true);
   }, [storageKey, seenValue]);
-  useEffect(() => { ref.current = seen; }, [seen]);
+
   return [seen, markSeen] as const;
 }
